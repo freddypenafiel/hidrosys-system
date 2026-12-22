@@ -16,12 +16,14 @@ const qrcode            = require('qrcode-terminal');
 const path              = require('path');
 const fs                = require('fs');
 const pool              = require('../db/connection');
+const { usePgAuthState, clearPgAuthState } = require('./pgAuthState');
 const { processMessage, buildConfirmationMessage, buildReminderMessage, buildServiceCompletedMessage, processAudioMessage } = require('./flows');
 
 // ============================================================
 // CONFIGURACIÓN
 // ============================================================
 const AUTH_FOLDER = path.join(__dirname, '..', '.wabaileys');
+const USE_PG_AUTH = process.env.WA_AUTH_STORAGE !== 'file';
 let   waSocket    = null;
 let   isConnected = false;
 let   lastQr      = null;
@@ -84,7 +86,18 @@ async function sendMessage(jidOrPhone, content) {
 // INICIALIZAR BOT
 // ============================================================
 async function startWhatsAppBot() {
-    const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
+    let state, saveCreds;
+    if (USE_PG_AUTH) {
+        try {
+            ({ state, saveCreds } = await usePgAuthState(pool));
+            console.log('🔐 [WA Bot] Usando sesión persistente en PostgreSQL (wa_auth_state).');
+        } catch (err) {
+            console.warn('⚠️ [WA Bot] No se pudo usar PostgreSQL para sesión, usando carpeta local:', err.message);
+            ({ state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER));
+        }
+    } else {
+        ({ state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER));
+    }
     const { version }          = await fetchLatestBaileysVersion();
 
     console.log('\n╔══════════════════════════════════════════╗');
@@ -139,10 +152,14 @@ async function startWhatsAppBot() {
             const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
             if (reason === DisconnectReason.loggedOut) {
                 console.log('\n⚠️  [WA Bot] Sesión cerrada. Eliminando credenciales...');
+                if (USE_PG_AUTH) {
+                    await clearPgAuthState(pool);
+                }
                 if (fs.existsSync(AUTH_FOLDER)) {
                     fs.rmSync(AUTH_FOLDER, { recursive: true, force: true });
                 }
-                console.log('   Reinicia el servidor para generar un nuevo QR.\n');
+                console.log('   Generando nuevo QR en 3s...\n');
+                setTimeout(startWhatsAppBot, 3000);
             } else {
                 console.log('\n🔄 [WA Bot] Desconectado (código: ' + reason + '). Reconectando en 5s...');
                 setTimeout(startWhatsAppBot, 5000);
@@ -392,7 +409,12 @@ async function notifySurveyReceived(aptId, rating) {
 }
 
 function getBotStatus() {
-    return { connected: isConnected, phone: waSocket?.user?.id?.split(':')[0] || '593968245633', qr: lastQr };
+    return {
+        connected: isConnected,
+        phone: isConnected ? (waSocket?.user?.id?.split(':')[0] || null) : null,
+        qr: lastQr,
+        storage: USE_PG_AUTH ? 'postgresql' : 'file',
+    };
 }
 function getLastQr() { return lastQr; }
 
@@ -401,6 +423,9 @@ async function restartWhatsAppBot() {
     try { if (waSocket) waSocket.end(undefined); } catch(e) {}
     isConnected = false;
     lastQr = null;
+    if (USE_PG_AUTH) {
+        await clearPgAuthState(pool);
+    }
     if (fs.existsSync(AUTH_FOLDER)) {
         fs.rmSync(AUTH_FOLDER, { recursive: true, force: true });
     }

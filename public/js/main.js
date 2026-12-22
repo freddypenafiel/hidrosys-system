@@ -2446,7 +2446,11 @@ async function fetchAdminWAStatus(silent = false) {
     const qrSuccess = document.getElementById('wa-qr-success');
 
     try {
-        const res = await fetch('/api/wa/status');
+        const res = await fetch('/api/wa/status', {
+            headers: {
+                'x-session-token': localStorage.getItem('hs_token') || '',
+            },
+        });
         const data = await res.json();
 
         if (!data.enabled) {

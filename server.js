@@ -2,6 +2,7 @@
 // Backend: Node.js + Express + PostgreSQL
 
 const path    = require('path');
+const fs      = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors    = require('cors');
@@ -96,9 +97,11 @@ app.use((req, res, next) => {
 app.get('/api/health', async (req, res) => {
     try {
         const result = await pool.query('SELECT NOW() as server_time, version() as pg_version');
+        const waStatus = waBot ? waBot.getBotStatus() : null;
         res.json({
             status: 'ok',
             db: 'conectado',
+            whatsapp: !waStatus ? 'deshabilitado' : (waStatus.connected ? 'conectado' : 'esperando_qr'),
             server_time: result.rows[0].server_time,
             pg_version: result.rows[0].pg_version.split(' ').slice(0,2).join(' ')
         });
@@ -108,11 +111,36 @@ app.get('/api/health', async (req, res) => {
 });
 
 // ============================================================
-// AUTENTICACIÓN
+// AUTENTICACIÓN (Tokens firmados HMAC-SHA256 que sobreviven reinicios)
 // ============================================================
 
-// Almacén de sesiones en memoria (se limpia al reiniciar el servidor)
-const activeSessions = new Map();
+const SESSION_SECRET = process.env.SESSION_SECRET || 'hidrosys_default_secret_change_in_prod';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
+const revokedTokens  = new Set();
+
+function signSessionToken(payload) {
+    const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const sig  = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+    return `${data}.${sig}`;
+}
+
+function verifySessionToken(token) {
+    if (!token || typeof token !== 'string' || revokedTokens.has(token)) return null;
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [data, sig] = parts;
+    const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+    try {
+        const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+        if (!payload.exp || Date.now() > payload.exp) return null;
+        return payload;
+    } catch (_) {
+        return null;
+    }
+}
 
 const USERS = [
     {
@@ -137,39 +165,38 @@ app.post('/api/login', (req, res) => {
         return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
     }
 
-    // Generar token de sesión único
-    const token = crypto.randomBytes(32).toString('hex');
-    activeSessions.set(token, {
+    const token = signSessionToken({
         username: user.username,
         name:     user.name,
         role:     user.role,
-        createdAt: Date.now(),
+        iat:      Date.now(),
+        exp:      Date.now() + SESSION_TTL_MS,
     });
 
     res.json({ token, name: user.name, role: user.role });
 });
 
 app.get('/api/me', (req, res) => {
-    const token = req.headers['x-session-token'];
-    if (!token || !activeSessions.has(token)) {
+    const session = verifySessionToken(req.headers['x-session-token']);
+    if (!session) {
         return res.status(401).json({ error: 'No autenticado.' });
     }
-    const session = activeSessions.get(token);
     res.json({ name: session.name, role: session.role });
 });
 
 app.post('/api/logout', (req, res) => {
     const token = req.headers['x-session-token'];
-    if (token) activeSessions.delete(token);
+    if (token) revokedTokens.add(token);
     res.json({ ok: true });
 });
 
 function requireAuth(req, res, next) {
-    const token = req.headers['x-session-token'];
-    if (!token || !activeSessions.has(token)) {
+    const token = req.headers['x-session-token'] || req.query.token;
+    const session = verifySessionToken(token);
+    if (!session) {
         return res.status(401).json({ error: 'No autenticado. Inicie sesión como administrador.' });
     }
-    req.user = activeSessions.get(token);
+    req.user = session;
     next();
 }
 
@@ -994,38 +1021,30 @@ app.get('/api/surveys', async (req, res) => {
     }
 });
 
-app.post('/api/surveys', async (req, res) => {
-    try {
-        const { appointmentId, rating, comment, audioDuration } = req.body;
-        const result = await pool.query(
-            `INSERT INTO surveys (appointment_id, rating, comment, audio_duration)
-             VALUES ($1,$2,$3,$4) RETURNING *`,
-            [appointmentId, rating, comment, audioDuration]
-        );
-        // Marcar cita como calificada
-        if (appointmentId) {
-            await pool.query('UPDATE appointments SET survey_completed = TRUE WHERE id = $1', [appointmentId]);
-        }
-        res.status(201).json(result.rows[0]);
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
 // ============================================================
-// FRONTEND (SPA - sirve index.html para cualquier ruta no-API)
-// ============================================================
-// WHATSAPP – Endpoints de control
+// WHATSAPP – Endpoints de control (protegidos para producción)
 // ============================================================
 app.get('/wa-qr', (req, res) => {
-    if (!waBot) return res.send('<h1>WhatsApp bot no está habilitado en el archivo .env</h1>');
+    const session = verifySessionToken(req.headers['x-session-token'] || req.query.token);
+    if (!session) {
+        return res.status(401).send(`
+            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; background:#f0f2f5;">
+                <div style="background:white; padding:32px; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,0.12); text-align:center; max-width:420px;">
+                    <h2 style="color:#0f2744; margin-bottom:10px;">Acceso Restringido 🔒</h2>
+                    <p style="color:#475569; font-size:14px; margin-bottom:20px; line-height:1.5;">Por seguridad, el código QR de vinculación de WhatsApp solo está disponible dentro del Panel Administrativo autenticado.</p>
+                    <a href="/#admin" style="display:inline-block; background:#0284c7; color:white; text-decoration:none; padding:10px 22px; border-radius:8px; font-weight:bold;">Ir al Panel Administrativo</a>
+                </div>
+            </div>
+        `);
+    }
+    if (!waBot) return res.send('<h1>WhatsApp bot no está habilitado en las variables de entorno</h1>');
     const status = waBot.getBotStatus();
     if (status.connected) {
         return res.send(`
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; background:#f0f2f5;">
                 <div style="background:white; padding:30px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.15); text-align:center;">
                     <h2 style="color:#075e54; margin-bottom:10px;">¡WhatsApp ya está conectado! ✅</h2>
-                    <p style="color:#667781; font-size:14px; margin-bottom:20px;">Número conectado: +${status.phone}</p>
+                    <p style="color:#667781; font-size:14px; margin-bottom:20px;">Número conectado: +${status.phone || ''}</p>
                     <button onclick="window.close()" style="background:#075e54; color:white; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-weight:bold;">Cerrar Ventana</button>
                 </div>
             </div>
@@ -1062,7 +1081,14 @@ app.get('/wa-qr', (req, res) => {
 app.get('/api/wa/status', (req, res) => {
     if (!waBot) return res.json({ enabled: false, connected: false });
     const status = waBot.getBotStatus();
-    res.json({ enabled: true, ...status });
+    const isAdmin = Boolean(verifySessionToken(req.headers['x-session-token']));
+    res.json({
+        enabled: true,
+        connected: status.connected,
+        phone: status.phone,
+        storage: status.storage,
+        qr: isAdmin ? status.qr : null,
+    });
 });
 
 app.post('/api/wa/restart', requireAuth, async (req, res) => {
@@ -1075,8 +1101,8 @@ app.post('/api/wa/restart', requireAuth, async (req, res) => {
     }
 });
 
-// Endpoint temporal para pruebas de envío manual
-app.get('/api/wa/test-send', async (req, res) => {
+// Endpoint administrativo para pruebas de envío manual
+app.get('/api/wa/test-send', requireAuth, async (req, res) => {
     const { phone, text } = req.query;
     if (!waBot) return res.json({ error: 'Bot no habilitado' });
     if (!phone) return res.json({ error: 'Falta el parámetro phone' });
@@ -1089,7 +1115,7 @@ app.get('/api/wa/test-send', async (req, res) => {
 });
 
 // Llamado automáticamente cuando el admin aprueba un pago
-app.post('/api/wa/notify/:aptId', async (req, res) => {
+app.post('/api/wa/notify/:aptId', requireAuth, async (req, res) => {
     const { aptId } = req.params;
     if (!waBot) return res.json({ sent: false, reason: 'Bot no habilitado' });
     try {
@@ -1119,6 +1145,13 @@ async function runMigrations() {
         await pool.query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS wa_sender VARCHAR(50)');
         await pool.query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS client_phone_jid VARCHAR(100)');
         await pool.query('ALTER TABLE clients ADD COLUMN IF NOT EXISTS cedula VARCHAR(20)');
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS wa_auth_state (
+                key        TEXT PRIMARY KEY,
+                value      TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
 
         // CRÍTICO: Asegurar que receipt_img sea TEXT (no VARCHAR(255)) para almacenar base64
         // Si la columna ya existe como VARCHAR(255), este comando la convierte a TEXT

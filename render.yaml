@@ -1,34 +1,31 @@
 services:
   - type: web
     name: hidrosys-system
-    env: node
+    runtime: node
     plan: free
     buildCommand: npm install
     startCommand: node db/setup.js && npm start
+    healthCheckPath: /api/health
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: PORT
         value: 3000
-      - key: DB_HOST
-        fromDatabase:
-          name: hidrosys-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: hidrosys-db
-          property: port
-      - key: DB_NAME
-        fromDatabase:
-          name: hidrosys-db
-          property: database
-      - key: DB_USER
-        fromDatabase:
-          name: hidrosys-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: hidrosys-db
-          property: password
-
-databases:
-  - name: hidrosys-db
-    plan: free
+      - key: WA_BOT_ENABLED
+        value: "true"
+      - key: WA_AUTH_STORAGE
+        value: postgresql
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASS
+        sync: false
+      - key: EMPLOYEE_USER
+        value: empleado
+      - key: EMPLOYEE_PASS
+        sync: false

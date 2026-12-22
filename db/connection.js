@@ -7,15 +7,16 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 let poolConfig;
 
 if (process.env.DATABASE_URL) {
-  // ── Render / Producción: usa la URL completa con SSL ──────────────
+  // ── Neon / Render / Producción: usa la URL completa con SSL ───────
   poolConfig = {
     connectionString: process.env.DATABASE_URL,
     ssl: { rejectUnauthorized: false },
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 8000,
+    connectionTimeoutMillis: 15000,
+    keepAlive: true,
   };
-  console.log('🔗 Usando DATABASE_URL (producción/Render)');
+  console.log('🔗 Usando DATABASE_URL (producción/Neon)');
 } else {
   // ── Local: variables individuales ─────────────────────────────────
   poolConfig = {

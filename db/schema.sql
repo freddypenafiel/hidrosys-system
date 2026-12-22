@@ -152,3 +152,12 @@ SELECT
     t.rating      AS tech_rating
 FROM appointments a
 LEFT JOIN technicians t ON a.tech_id = t.id;
+
+-- ====================================================
+-- TABLA: wa_auth_state (Sesión persistente de WhatsApp Baileys)
+-- ====================================================
+CREATE TABLE IF NOT EXISTS wa_auth_state (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
