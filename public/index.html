@@ -10,6 +10,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" type="image/png" href="/img/hidrosys_logo.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0b3b75">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Hidrosys">
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 </head>
 <body>
 
@@ -105,6 +111,12 @@
         </div>
     </nav>
 
+    <div id="pwa-sidebar-wrap" style="padding:10px 14px 4px 14px; display:none;">
+        <button type="button" id="btn-install-pwa" onclick="triggerPWAInstall()" style="width:100%; padding:10px 12px; border:none; border-radius:10px; background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; font-weight:700; font-size:0.82rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 4px 10px rgba(2,132,199,0.35);">
+            <span>📲</span> Instalar App Hidrosys
+        </button>
+    </div>
+
     <div class="sidebar-footer">
         HIDROSYS EC. © 2026<br>Agua · Gas · Hidráulica
     </div>
@@ -121,6 +133,7 @@
             </div>
         </div>
         <div class="topbar-actions">
+            <button type="button" id="btn-install-pwa-top" onclick="triggerPWAInstall()" class="btn btn-sm" style="display:none; background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; border:none; font-weight:700; padding:6px 12px; border-radius:20px; font-size:0.78rem; box-shadow:0 2px 6px rgba(2,132,199,0.28);">📲 Instalar App</button>
             <div class="db-status" id="db-status-badge">
                 <div class="db-dot"></div>
                 <span>PostgreSQL</span>
@@ -515,6 +528,19 @@
                                 <div class="bank-card" data-bank="Produbanco"><div class="bank-logo bk-green">Produbanco</div><span class="bank-name">Produbanco</span><span class="bank-acc">Cta: 0209384729</span></div>
                                 <div class="bank-card" data-bank="Banco del Pacífico"><div class="bank-logo bk-navy">Pacífico</div><span class="bank-name">B. Pacífico</span><span class="bank-acc">Cta: 72938472</span></div>
                             </div>
+                            <div id="bank-copy-box" style="display:none; margin-top:12px; background:#f0f9ff; border:1.5px solid #7dd3fc; border-radius:10px; padding:12px 14px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                    <div style="font-size:0.82rem; color:#0f172a; line-height:1.45;">
+                                        <div style="font-weight:800; color:#0369a1;" id="bank-copy-title">Banco Seleccionado</div>
+                                        <div><strong>N.° Cuenta:</strong> <span id="bank-copy-acc" style="font-family:monospace; font-size:0.9rem; font-weight:800; color:#0f2744;">—</span> · <span id="bank-copy-type">Cta. Corriente</span></div>
+                                        <div><strong>Titular:</strong> HIDROSYS EC. · <strong>Monto ref. visita:</strong> USD 15,00</div>
+                                    </div>
+                                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-xs btn-primary" onclick="copySelectedBankAccount(false)" style="padding:6px 10px; font-weight:700;">📋 Copiar Cuenta</button>
+                                        <button type="button" class="btn btn-xs btn-outline" onclick="copySelectedBankAccount(true)" style="padding:6px 10px; font-weight:600;">📄 Copiar Todo</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                                                 <div class="form-group col-2">
                             <label class="form-label">N° de Transferencia / Comprobante <span class="required">*</span></label>
@@ -530,6 +556,15 @@
                             <button type="submit" class="btn btn-primary btn-block btn-lg" style="font-weight:700;">📤 Enviar Reporte de Pago</button>
                         </div>
                     </form>
+                    <div id="pay-receipt-ready" style="display:none; margin-top:16px; background:#ecfdf5; border:1.5px solid #6ee7b7; border-radius:12px; padding:16px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <div>
+                                <div style="font-weight:800; color:#065f46; font-size:0.92rem;">✅ Reporte de Pago Registrado</div>
+                                <div id="pay-receipt-summary" style="font-size:0.8rem; color:#047857; margin-top:2px;"></div>
+                            </div>
+                            <button type="button" id="btn-download-pay-receipt" class="btn btn-sm" style="background:#059669; color:#fff; border:none; font-weight:700; padding:8px 14px; border-radius:8px;">🧾 Descargar Comprobante PDF</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1250,5 +1285,19 @@
 
 <!-- SCRIPTS -->
 <script src="js/main.js"></script>
+
+<!-- MODAL: INSTRUCCIONES INSTALAR EN iOS (iPhone / iPad) -->
+<div id="modal-ios-install" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:16px; max-width:390px; width:100%; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,0.25); text-align:center;">
+        <img src="/img/icon-192.png" alt="Hidrosys" style="width:64px; height:64px; border-radius:14px; box-shadow:0 4px 12px rgba(0,0,0,0.12); margin-bottom:10px;">
+        <h3 style="margin:0 0 8px 0; color:#0f2744; font-size:1.15rem;">Instalar Hidrosys en iPhone / iPad</h3>
+        <p style="font-size:0.85rem; color:#475569; margin:0 0 14px 0; line-height:1.45;">En Safari de iOS, sigue estos 2 pasos para agregar Hidrosys como aplicación:</p>
+        <div style="text-align:left; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; font-size:0.84rem; color:#1e293b; line-height:1.6; margin-bottom:16px;">
+            <div><strong>1.</strong> Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba ⬆️) en la barra inferior de Safari.</div>
+            <div style="margin-top:6px;"><strong>2.</strong> Baja y toca <strong>«Agregar a pantalla de inicio»</strong> (➕) y luego <strong>Agregar</strong>.</div>
+        </div>
+        <button type="button" onclick="document.getElementById('modal-ios-install').style.display='none'" class="btn btn-primary" style="width:100%; font-weight:700;">Entendido</button>
+    </div>
+</div>
 </body>
 </html>

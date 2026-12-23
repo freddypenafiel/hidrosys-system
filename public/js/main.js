@@ -964,6 +964,77 @@ async function loadPaymentDropdown() {
     }
 }
 
+const HIDROSYS_BANKS = {
+    'Banco Pichincha':    { acc: '2201948332', type: 'Cuenta de Ahorros', titular: 'HIDROSYS EC.' },
+    'Banco Guayaquil':    { acc: '10482938',   type: 'Cuenta Corriente',  titular: 'HIDROSYS EC.' },
+    'Produbanco':         { acc: '0209384729', type: 'Cuenta Corriente',  titular: 'HIDROSYS EC.' },
+    'Banco del Pacífico': { acc: '72938472',   type: 'Cuenta de Ahorros', titular: 'HIDROSYS EC.' },
+};
+let currentSelectedBankInfo = null;
+
+window.copySelectedBankAccount = async function(fullDetails = false) {
+    if (!currentSelectedBankInfo) { toast('Primero selecciona un banco.', 'warning'); return; }
+    const { bank, acc, type, titular } = currentSelectedBankInfo;
+    const text = fullDetails
+        ? `${bank} | ${type} N° ${acc} | Titular: ${titular}`
+        : acc;
+    try {
+        await navigator.clipboard.writeText(text);
+        toast(fullDetails ? '✅ Datos bancarios copiados.' : `✅ Cuenta ${acc} copiada al portapapeles.`, 'success');
+    } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        toast('✅ Copiado al portapapeles.', 'success');
+    }
+};
+
+window.openReceiptWindow = function(info) {
+    const w = window.open('', '_blank', 'width=760,height=860');
+    if (!w) { toast('Permite ventanas emergentes para descargar el comprobante PDF.', 'warning'); return; }
+    const fechaEmision = new Date().toLocaleString('es-EC');
+    const amount = parseFloat(info.payment_amount || info.amount || 15).toFixed(2);
+    const payState = info.payment_status || 'Pendiente de Validación';
+    const badgeBg = payState.toLowerCase().includes('pagado') || payState.toLowerCase().includes('aprobado') ? '#dcfce7' : '#fef3c7';
+    const badgeColor = payState.toLowerCase().includes('pagado') || payState.toLowerCase().includes('aprobado') ? '#166534' : '#92400e';
+    w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Comprobante Hidrosys #${info.id}</title>` +
+        `<style>body{font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:28px;background:#f8fafc;color:#0f172a;}` +
+        `.sheet{max-width:650px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-top:6px solid #0b3b75;border-radius:10px;padding:28px;}` +
+        `.hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #e2e8f0;padding-bottom:14px;margin-bottom:18px;}` +
+        `.hdr img{height:54px;} .title{font-size:20px;font-weight:800;color:#0b3b75;margin:0;} .sub{font-size:12px;color:#64748b;margin:2px 0 0;}` +
+        `.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;background:${badgeBg};color:${badgeColor};}` +
+        `table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;} td{padding:9px 10px;border-bottom:1px solid #e2e8f0;}` +
+        `td.k{width:38%;font-weight:700;color:#334155;background:#f8fafc;} .tot{font-size:17px;font-weight:800;color:#0b3b75;}` +
+        `.actions{margin-top:20px;display:flex;gap:10px;justify-content:flex-end;} .btn{padding:10px 18px;border-radius:8px;border:none;font-weight:700;cursor:pointer;}` +
+        `.btn-p{background:#0b3b75;color:#fff;} .btn-s{background:#e2e8f0;color:#1e293b;}` +
+        `@media print{body{background:#fff;padding:0;}.sheet{border:none;box-shadow:none;}.actions{display:none;}}</style></head><body>` +
+        `<div class="sheet"><div class="hdr"><div style="display:flex;align-items:center;gap:12px;"><img src="${location.origin}/img/hidrosys_logo.png" alt="HIDROSYS"><div><h1 class="title">HIDROSYS EC.</h1><p class="sub">Comprobante de Orden Técnica y Reporte de Pago</p></div></div><div style="text-align:right;"><div style="font-weight:800;font-size:16px;color:#0b3b75;">ORDEN #${info.id}</div><div style="font-size:11px;color:#64748b;">${fechaEmision}</div></div></div>` +
+        `<div style="margin-bottom:14px;"><span class="badge">Estado de Pago: ${payState}</span></div>` +
+        `<table>` +
+        `<tr><td class="k">Cliente</td><td>${info.client_name || 'Cliente Hidrosys'}</td></tr>` +
+        `<tr><td class="k">Teléfono</td><td>${info.client_phone || '—'}</td></tr>` +
+        `<tr><td class="k">Dirección / Zona</td><td>${info.address || '—'} ${info.zone ? '(' + info.zone + ')' : ''}</td></tr>` +
+        `<tr><td class="k">Servicio Técnico</td><td>${info.service_type || 'Servicio Hidráulico'}</td></tr>` +
+        `<tr><td class="k">Fecha y Horario</td><td>${info.apt_date ? String(info.apt_date).slice(0,10) : 'Por coordinar'} ${info.apt_time ? '· ' + String(info.apt_time).slice(0,5) : ''}</td></tr>` +
+        `<tr><td class="k">Técnico Asignado</td><td>${info.tech_name || 'Por confirmar'}</td></tr>` +
+        `<tr><td class="k">Entidad Bancaria</td><td>${info.bank || 'Transferencia Bancaria'}</td></tr>` +
+        `<tr><td class="k">N.° de Comprobante</td><td style="font-family:monospace;font-weight:800;">${info.receipt_no || '—'}</td></tr>` +
+        `<tr><td class="k">Valor de Referencia</td><td class="tot">USD $${amount}</td></tr>` +
+        `</table>` +
+        `<p style="font-size:11.5px;color:#64748b;margin-top:14px;line-height:1.5;">Documento emitido digitalmente por la plataforma HIDROSYS EC. (Provincia del Cañar). Para consultas comuníquese al WhatsApp oficial +${OFFICIAL_WA_PHONE}.</p>` +
+        `<div class="actions"><button class="btn btn-s" onclick="window.close()">Cerrar</button><button class="btn btn-p" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button></div>` +
+        `</div></body></html>`);
+    w.document.close();
+};
+
+window.printPaymentReceipt = async function(aptId) {
+    try {
+        const apts = await api('GET', '/appointments');
+        const found = (apts || []).find(a => String(a.id) === String(aptId));
+        if (!found) { toast('No se encontró la orden solicitada.', 'warning'); return; }
+        openReceiptWindow(found);
+    } catch (err) { toast(`Error generando comprobante: ${err.message}`, 'error'); }
+};
+
 function setupPaymentForm() {
     let selectedBank = '';
     document.querySelectorAll('.bank-card').forEach(card => {
@@ -971,6 +1042,15 @@ function setupPaymentForm() {
             document.querySelectorAll('.bank-card').forEach(c => c.classList.remove('selected'));
             card.classList.add('selected');
             selectedBank = card.dataset.bank;
+            const info = HIDROSYS_BANKS[selectedBank];
+            const copyBox = document.getElementById('bank-copy-box');
+            if (info && copyBox) {
+                currentSelectedBankInfo = { bank: selectedBank, ...info };
+                document.getElementById('bank-copy-title').textContent = selectedBank;
+                document.getElementById('bank-copy-acc').textContent = info.acc;
+                document.getElementById('bank-copy-type').textContent = info.type;
+                copyBox.style.display = 'block';
+            }
         });
     });
 
@@ -978,14 +1058,16 @@ function setupPaymentForm() {
     if (!form) return;
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const aptId     = document.getElementById('pay-apt-select').value;
+        const selEl     = document.getElementById('pay-apt-select');
+        const aptId     = selEl.value;
+        const aptLabel  = selEl.options[selEl.selectedIndex]?.textContent || '';
         const receiptNo = document.getElementById('pay-receipt-no').value.trim();
         if (!aptId)        { toast('Selecciona una cita o busca primero con tu cédula/celular.', 'warning'); return; }
         if (!selectedBank) { toast('Selecciona el banco donde realizaste la transferencia.', 'warning'); return; }
         if (!receiptNo)    { toast('Ingresa el número de transferencia.', 'warning'); return; }
 
         try {
-            await api('PUT', `/appointments/${aptId}`, {
+            const updated = await api('PUT', `/appointments/${aptId}`, {
                 bank: selectedBank,
                 receiptNo: receiptNo,
                 status: 'Reportado',
@@ -997,11 +1079,32 @@ function setupPaymentForm() {
                 sendWAMsg('system', `*HIDROSYS – Pago Reportado desde Web* 📝\nHemos registrado tu transferencia *Nº ${receiptNo}* en *${selectedBank}* para la cita *#${aptId}*.\n\nUn asesor validará y confirmará tu cita en breve.`);
             } catch (e) {}
 
+            // Mostrar tarjeta con botón de descarga de comprobante PDF
+            const readyBox = document.getElementById('pay-receipt-ready');
+            const readySum = document.getElementById('pay-receipt-summary');
+            const readyBtn = document.getElementById('btn-download-pay-receipt');
+            const receiptSnapshot = (updated && updated.id) ? updated : {
+                id: aptId,
+                service_type: aptLabel,
+                bank: selectedBank,
+                receipt_no: receiptNo,
+                payment_status: 'Pendiente de Validación',
+                payment_amount: 15.00
+            };
+            if (readyBox && readySum && readyBtn) {
+                readySum.textContent = `Orden #${aptId} · ${selectedBank} · Comprobante N° ${receiptNo}`;
+                readyBtn.onclick = () => openReceiptWindow(receiptSnapshot);
+                readyBox.style.display = 'block';
+            }
+
             form.reset();
             const banner = document.getElementById('pay-prefill-banner');
             if (banner) banner.style.display = 'none';
+            const copyBox = document.getElementById('bank-copy-box');
+            if (copyBox) copyBox.style.display = 'none';
             document.querySelectorAll('.bank-card').forEach(c => c.classList.remove('selected'));
             selectedBank = '';
+            currentSelectedBankInfo = null;
             loadPaymentDropdown();
         } catch (err) {
             toast(`Error: ${err.message}`, 'error');
@@ -1297,6 +1400,7 @@ async function loadAppointments() {
                         <div class="apt-card-footer">
                             ${(a.status === 'Reportado' || (a.receipt_no && a.receipt_no !== 'null' && a.receipt_no !== '')) && a.status !== 'Confirmado' && a.status !== 'Conf. Cliente' && a.status !== 'Terminado' && a.payment_status !== 'Pagado' && a.payment_status !== 'Aprobado' ? `<button class="btn btn-success btn-xs" style="background:#10b981;color:white;font-weight:700;box-shadow:0 2px 4px rgba(16,185,129,0.25);" onclick="approvePayment(${a.id},'${a.tech_id||''}')">✅ Aprobar Pago</button>` : ''}
                             ${a.status !== 'Terminado' ? `<button class="btn btn-ghost btn-xs" onclick="finishApt(${a.id})">🏁 Finalizar</button>` : ''}
+                            <button class="btn btn-ghost btn-xs" onclick="printPaymentReceipt(${a.id})" title="Descargar/Imprimir Comprobante PDF">🧾 Recibo</button>
                             <button class="btn btn-ghost btn-xs" onclick="showTechReport(${a.id})">📄 Informe</button>
                             <button class="btn btn-xs" style="background:var(--red-bg);color:var(--red);border:none;" onclick="deleteApt(${a.id})">🗑️</button>
                         </div>
@@ -3195,3 +3299,65 @@ window.lookupPendingPaymentApts = lookupPendingPaymentApts;
 window.lookupCompletedSurveys = lookupCompletedSurveys;
 
 
+
+
+// ============================================================
+// PWA: REGISTRO DE SERVICE WORKER + INSTALACIÓN ANDROID / iOS / PC
+// ============================================================
+let deferredPWAPrompt = null;
+
+function isRunningStandalone() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function isIOSDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+}
+
+function showPWAInstallButtons(show) {
+    const sideWrap = document.getElementById('pwa-sidebar-wrap');
+    const topBtn   = document.getElementById('btn-install-pwa-top');
+    if (sideWrap) sideWrap.style.display = show ? 'block' : 'none';
+    if (topBtn)   topBtn.style.display   = show ? 'inline-flex' : 'none';
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPWAPrompt = e;
+    if (!isRunningStandalone()) showPWAInstallButtons(true);
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredPWAPrompt = null;
+    showPWAInstallButtons(false);
+    toast('✅ ¡Aplicación Hidrosys instalada correctamente!', 'success', 5000);
+});
+
+window.triggerPWAInstall = async function() {
+    if (deferredPWAPrompt) {
+        deferredPWAPrompt.prompt();
+        const choice = await deferredPWAPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+            showPWAInstallButtons(false);
+        }
+        deferredPWAPrompt = null;
+        return;
+    }
+    if (isIOSDevice()) {
+        const modal = document.getElementById('modal-ios-install');
+        if (modal) modal.style.display = 'flex';
+        return;
+    }
+    toast('Para instalar, abre el menú del navegador (⋮) y selecciona "Instalar aplicación" o "Agregar a pantalla de inicio".', 'info', 6000);
+};
+
+(function initPWA() {
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+    }
+    if (isIOSDevice() && !isRunningStandalone()) {
+        showPWAInstallButtons(true);
+    }
+})();
