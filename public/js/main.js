@@ -2395,11 +2395,7 @@ const ZONE_MAP    = {
 const SERVICE_MAP = {'1':'🔧 Mantenimiento Preventivo Red','2':'💧 Reparación de Fuga / Correctivo','3':'📟 Instalación de Medidor de Agua','4':'🔥 Acometida e Instalación de Gas','5':'🔍 Inspección Técnica General'};
 
 function startWABot() {
-    botActive = true; botStep = 0; botData = {};
-    document.getElementById('wa-drawer').classList.add('open');
-    document.getElementById('wa-captured-form').style.display = 'none';
-    document.getElementById('wa-online-status').textContent = 'Bot activo...';
-    setTimeout(() => { sendWAMsg('system', BOT_FLOW[0].q); botStep = 1; }, 800);
+    toggleWADrawer();
 }
 
 function processBotReply(text) {
@@ -3361,3 +3357,24 @@ window.triggerPWAInstall = async function() {
         showPWAInstallButtons(true);
     }
 })();
+
+// Sincronizar backdrop del sidebar móvil
+window.closeMobileSidebar = function() {
+    document.querySelector('.sidebar')?.classList.remove('open');
+    document.getElementById('sidebar-backdrop')?.classList.remove('open');
+};
+document.addEventListener('DOMContentLoaded', () => {
+    const toggleBtn = document.getElementById('sidebar-toggle');
+    const sidebar   = document.querySelector('.sidebar');
+    const backdrop  = document.getElementById('sidebar-backdrop');
+    if (toggleBtn && sidebar && backdrop) {
+        toggleBtn.addEventListener('click', () => {
+            setTimeout(() => backdrop.classList.toggle('open', sidebar.classList.contains('open')), 10);
+        });
+    }
+    document.querySelectorAll('.sidebar .nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (window.innerWidth <= 960) window.closeMobileSidebar();
+        });
+    });
+});

@@ -1,7 +1,7 @@
 // Service Worker PWA para HIDROSYS EC. (Android, iOS y Escritorio)
 // Estrategia: Network-First para vistas estáticas, nunca cachea /api ni /wa-qr.
 
-const CACHE_NAME = 'hidrosys-pwa-v1';
+const CACHE_NAME = 'hidrosys-pwa-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',

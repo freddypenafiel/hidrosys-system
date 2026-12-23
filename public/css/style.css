@@ -1329,3 +1329,163 @@ textarea.form-control { resize: vertical; min-height: 80px; }
     background: #0f172a !important;
     border-color: #3b82f6 !important;
 }
+
+/* ============================================================
+   RESPONSIVE GLOBAL FIXES & ELIMINACIÓN DEL MOCKUP TELEFÓNICO
+   ============================================================ */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden !important;
+}
+
+/* Nunca mostrar el mockup de teléfono fantasma */
+.wa-drawer,
+.phone-device {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* Contenedores principales fluidos sin desbordamiento */
+.app-layout,
+.main-wrapper,
+.main-content,
+.page,
+.card {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+/* Grillas responsivas unificadas */
+.resp-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.resp-grid-3 {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 12px;
+    align-items: center;
+}
+
+.resp-grid-auto {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+}
+
+/* Backdrop para cerrar sidebar tocando fuera en móvil/tablet */
+.sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+    z-index: 450;
+}
+.sidebar-backdrop.open {
+    display: block;
+}
+
+/* Topbar flexible para escritorio con zoom y tablets */
+.topbar {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    height: auto !important;
+    min-height: 64px;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+}
+
+/* Tablet y PC con zoom alto (<= 960px) */
+@media (max-width: 960px) {
+    #sidebar-toggle { display: inline-flex !important; align-items: center; justify-content: center; }
+    .sidebar {
+        width: 250px;
+        transform: translateX(-100%);
+        z-index: 500;
+        transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .sidebar.open {
+        transform: translateX(0);
+        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.32);
+    }
+    .main-wrapper {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+    .resp-grid-2,
+    .resp-grid-3 {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 14px;
+    }
+    .apt-cards-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* Teléfonos móviles (<= 600px) */
+@media (max-width: 600px) {
+    .main-content {
+        padding: 14px 12px 84px 12px !important;
+    }
+    .topbar {
+        padding: 10px 12px !important;
+    }
+    .topbar-title {
+        font-size: 1.02rem !important;
+    }
+    .topbar-sub {
+        font-size: 0.72rem !important;
+    }
+    .db-status {
+        font-size: 0.72rem !important;
+        padding: 4px 9px !important;
+    }
+    .card {
+        padding: 16px !important;
+        border-radius: 14px !important;
+    }
+    .card-body {
+        padding: 14px !important;
+    }
+    .wa-panel-toggle {
+        right: 14px !important;
+        bottom: 14px !important;
+        padding: 10px 15px !important;
+        font-size: 0.82rem !important;
+    }
+    .modal,
+    .modal.modal-lg {
+        width: calc(100vw - 20px) !important;
+        max-width: calc(100vw - 20px) !important;
+        margin: 10px !important;
+        max-height: 92vh !important;
+    }
+    .table-wrapper,
+    .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    #wa-official-phone-input {
+        min-width: 0;
+        width: 100%;
+    }
+}

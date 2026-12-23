@@ -121,6 +121,7 @@
         HIDROSYS EC. © 2026<br>Agua · Gas · Hidráulica
     </div>
 </aside>
+<div id="sidebar-backdrop" class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
 
 <!-- ===== MAIN WRAPPER ===== -->
 <div class="main-wrapper">
@@ -677,7 +678,7 @@
                         <option>Accesorios</option>
                     </select>
                 </div>
-                <div id="catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;padding:20px;"></div>
+                <div id="catalog-grid" class="resp-grid-auto" style="padding:20px;"></div>
             </div>
         </div>
 
@@ -765,7 +766,7 @@
                 <div><h2>Gestión de Prospectos</h2><p>Constructoras e industrias interesadas en soluciones hidráulicas a gran escala</p></div>
                 <button class="btn btn-outline btn-sm" onclick="loadLeads()">🔄 Actualizar</button>
             </div>
-            <div id="leads-cards-container" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;"></div>
+            <div id="leads-cards-container" class="resp-grid-2"></div>
         </div>
 
         <!-- ==================== ADMIN: GESTIÓN DE TÉCNICOS ==================== -->
@@ -785,7 +786,7 @@
 
             <!-- Filtros de Técnicos -->
             <div class="card" style="margin-bottom:20px; padding:16px;">
-                <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:12px; align-items:center;">
+                <div class="resp-grid-3">
                     <input type="text" id="tech-search" class="form-control" placeholder="🔍 Buscar por nombre, especialidad o teléfono..." oninput="renderAdminTechnicians()">
                     <select id="tech-zone-filter" class="form-control" onchange="renderAdminTechnicians()">
                         <option value="all">📍 Todos los Cantones / Zonas</option>
@@ -807,7 +808,7 @@
             </div>
 
             <!-- Grid de Técnicos -->
-            <div id="tech-cards-container" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:18px;">
+            <div id="tech-cards-container" class="resp-grid-auto">
                 <!-- Se puebla dinámicamente desde main.js -->
             </div>
         </div>
@@ -824,7 +825,7 @@
                     <button class="btn btn-outline btn-sm" onclick="loadSurveys()">🔄 Actualizar</button>
                 </div>
             </div>
-            <div id="surveys-container" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;"></div>
+            <div id="surveys-container" class="resp-grid-2"></div>
         </div>
 
         <!-- ==================== ADMIN: WHATSAPP QR & CONEXIÓN ==================== -->
@@ -837,7 +838,7 @@
                 <button class="btn btn-outline btn-sm" onclick="loadAdminWAStatus()">🔄 Refrescar Estado</button>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px; margin-top:16px;">
+            <div class="resp-grid-2" style="margin-top:16px;">
                 <!-- Tarjeta de Estado e Instrucciones -->
                 <div class="card" style="padding:28px; border-radius:16px; background:white;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
@@ -883,7 +884,7 @@
 
                     <div id="wa-qr-container" style="min-height:280px; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%;">
                         <div id="wa-qr-loading" style="color:#64748b; font-size:0.95rem; font-weight:600;">⏳ Cargando estado del código QR...</div>
-                        <img id="wa-qr-img" src="" alt="WhatsApp QR Code" style="display:none; width:260px; height:260px; border-radius:12px; border:2px solid #e2e8f0; padding:10px; background:white; box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
+                        <img id="wa-qr-img" src="" alt="WhatsApp QR Code" style="display:none; width:100%; max-width:260px; height:auto; aspect-ratio:1/1; border-radius:12px; border:2px solid #e2e8f0; padding:10px; background:white; box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
                         <div id="wa-qr-success" style="display:none; flex-direction:column; align-items:center; color:#10b981;">
                             <div style="font-size:3.5rem; margin-bottom:10px;">✅</div>
                             <div style="font-size:1.1rem; font-weight:700; color:#065f46;">¡Dispositivo Conectado!</div>
@@ -906,44 +907,6 @@
     💬 WhatsApp Bot
     <span class="badge" id="wa-unread-badge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 6px; font-size:0.7rem; font-weight:700;">1</span>
 </a>
-
-<div class="wa-drawer" id="wa-drawer">
-    <button class="wa-close-btn" onclick="toggleWADrawer()">✕</button>
-    <div class="phone-device">
-        <div class="phone-notch-bar"><div class="phone-notch"></div></div>
-        <div class="phone-screen">
-            <div class="wa-header">
-                <div class="wa-status-bar"><span>09:41</span><span>📶 LTE 🔋88%</span></div>
-                <div class="wa-contact">
-                    <div class="wa-avatar">💧</div>
-                    <div>
-                        <div class="wa-name">Hidrosys Soporte</div>
-                        <div class="wa-online" id="wa-online-status">en línea</div>
-                    </div>
-                </div>
-            </div>
-            <div class="wa-mode-pills">
-                <button class="wa-pill active" id="wa-pill-text" onclick="setWAMode('text')">⌨️ Texto</button>
-                <button class="wa-pill" id="wa-pill-voice" onclick="setWAMode('voice')">🎙️ Voz IA</button>
-            </div>
-            <div class="wa-chat" id="wa-chat">
-                <div class="wa-date-sep">HOY</div>
-                <div class="wa-msg wa-msg-in">
-                    <div class="wa-msg-text">¡Bienvenido a <strong>Hidrosys EC.</strong>! 💧 Soy tu asistente. Puedo ayudarte a agendar una visita técnica. Escribe <strong>"agendar"</strong> o usa el modo de voz para comenzar.</div>
-                    <span class="wa-msg-time" id="wa-init-time"></span>
-                </div>
-            </div>
-            <div class="wa-footer">
-                <input type="text" class="wa-input" id="wa-input" placeholder="Escribe un mensaje...">
-                <button class="wa-mic" id="wa-mic-btn">🎙️</button>
-                <button class="wa-send" id="wa-send-btn">➔</button>
-            </div>
-        </div>
-        <div style="display:flex;justify-content:center;margin-top:10px;">
-            <div style="width:90px;height:4px;background:#555;border-radius:2px;"></div>
-        </div>
-    </div>
-</div>
 
 <!-- ===== MODAL: FICHA DEL CLIENTE 360° ===== -->
 <div class="modal-backdrop" id="client-360-modal">
@@ -985,7 +948,7 @@
             <!-- Datos del Cliente para la Proforma -->
             <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:16px; margin-bottom:18px;">
                 <div style="font-weight:700; font-size:0.85rem; color:var(--gray-700); margin-bottom:10px; text-transform:uppercase; letter-spacing:0.5px;">1. Datos del Cliente / Proyecto</div>
-                <div style="display:grid; grid-template-columns: 1.5fr 1fr 1fr; gap:12px;">
+                <div class="resp-grid-3">
                     <div>
                         <label class="form-label" style="font-size:0.75rem;">Nombre / Razón Social <span class="required">*</span></label>
                         <input type="text" id="quote-client-name" class="form-control" placeholder="Ej. Ing. Carlos Pérez / Residencia Gómez">
@@ -1030,7 +993,7 @@
             </div>
 
             <!-- Mano de Obra y Totales -->
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; align-items:flex-start; margin-bottom:18px;">
+            <div class="resp-grid-2" style="align-items:flex-start; margin-bottom:18px;">
                 <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:14px;">
                     <div style="font-weight:700; font-size:0.85rem; color:var(--gray-700); margin-bottom:8px;">🛠️ Mano de Obra & Servicios</div>
                     <div class="form-group" style="margin-bottom:8px;">
@@ -1200,7 +1163,7 @@
                     <option value="Toda la Provincia">Toda la Provincia del Cañar</option>
                 </select>
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+            <div class="resp-grid-2" style="gap:14px; margin-bottom:14px;">
                 <div class="form-group">
                     <label style="font-size:0.82rem; font-weight:700; color:var(--gray-700); margin-bottom:4px; display:block;">Teléfono WhatsApp *</label>
                     <input type="text" id="tech-phone" class="form-control" placeholder="0987654321" inputmode="tel" maxlength="10" pattern="[0-9]{10}" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)" required>
@@ -1245,7 +1208,7 @@
         </div>
         <form id="form-client" onsubmit="saveClient(event)">
             <input type="hidden" id="client-id">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+            <div class="resp-grid-2" style="gap:14px; margin-bottom:14px;">
                 <div class="form-group">
                     <label style="font-size:0.82rem; font-weight:700; color:var(--gray-700); margin-bottom:4px; display:block;">Número de Cédula *</label>
                     <input type="text" id="client-cedula" class="form-control" placeholder="ej: 0302886403" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)" required>
