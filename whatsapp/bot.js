@@ -169,10 +169,25 @@ async function startWhatsAppBot() {
         if (connection === 'open') {
             isConnected = true;
             lastQr = null;
-            const phone = waSocket.user?.id?.split(':')[0] || 'desconocido';
+            const phone = waSocket.user?.id?.split(':')[0]?.replace(/\D/g, '') || '';
             console.log('\n✅ [WA Bot] ¡Conectado exitosamente!');
-            console.log('   📱 Número vinculado: +' + phone);
+            console.log('   📱 Número vinculado: +' + (phone || 'desconocido'));
             console.log('   El bot está activo y listo para procesar citas.\n');
+            if (phone && phone.length >= 10) {
+                try {
+                    await pool.query(
+                        `INSERT INTO app_settings (key, value, updated_at)
+                         VALUES ('whatsapp_phone', $1, CURRENT_TIMESTAMP)
+                         ON CONFLICT (key) DO UPDATE
+                           SET value = EXCLUDED.value,
+                               updated_at = CURRENT_TIMESTAMP`,
+                        [phone]
+                    );
+                    console.log('🔄 [WA Bot] Número corporativo sincronizado automáticamente en DB: +' + phone);
+                } catch (e) {
+                    console.warn('[WA Bot] No se pudo sincronizar whatsapp_phone en app_settings:', e.message);
+                }
+            }
         }
     });
 

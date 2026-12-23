@@ -797,7 +797,7 @@
             <div class="page-header">
                 <div>
                     <h2>Vincular WhatsApp Bot (Escanear QR) 📱</h2>
-                    <p>Sincroniza y monitorea la conexión oficial con el celular corporativo (+593968245633)</p>
+                    <p id="wa-page-subtitle">Sincroniza y monitorea la conexión oficial con el celular corporativo (+593968245633)</p>
                 </div>
                 <button class="btn btn-outline btn-sm" onclick="loadAdminWAStatus()">🔄 Refrescar Estado</button>
             </div>
@@ -810,10 +810,21 @@
                         <span id="wa-panel-status-badge" style="padding:6px 14px; border-radius:20px; font-size:0.82rem; font-weight:700; background:#e2e8f0; color:#475569;">Verificando...</span>
                     </div>
 
-                    <div style="background:#f8fafc; padding:20px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:24px;">
+                    <div style="background:#f8fafc; padding:20px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:18px;">
                         <div style="font-size:0.75rem; font-weight:700; color:#64748b; letter-spacing:0.5px; margin-bottom:6px;">NÚMERO VINCULADO OFICIAL</div>
                         <div id="wa-panel-phone" style="font-size:1.35rem; font-weight:800; color:#0f172a;">+593 96 824 5633</div>
                         <div id="wa-panel-detail" style="font-size:0.82rem; color:#10b981; margin-top:6px; font-weight:600;">Comprobando sesión en tiempo real...</div>
+                    </div>
+
+                    <div style="background:#f0f9ff; padding:16px; border-radius:12px; border:1px solid #bae6fd; margin-bottom:20px;">
+                        <div style="font-size:0.78rem; font-weight:700; color:#0369a1; margin-bottom:8px;">📱 CAMBIAR NÚMERO CORPORATIVO EN LA WEB</div>
+                        <div style="display:flex; gap:8px;">
+                            <input type="text" id="wa-official-phone-input" class="form-control" placeholder="Ej: 0968245633 o +593968245633" style="flex:1; padding:9px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.88rem;" />
+                            <button class="btn btn-primary btn-sm" id="btn-save-wa-phone" onclick="saveOfficialWAPhone()" style="white-space:nowrap; padding:9px 14px; border-radius:8px; font-weight:700;">💾 Guardar</button>
+                        </div>
+                        <div style="font-size:0.75rem; color:#475569; margin-top:6px; line-height:1.4;">
+                            Actualiza automáticamente el botón flotante de WhatsApp y todos los enlaces de la web en la base de datos. Al vincular un nuevo teléfono por QR también se actualiza solo.
+                        </div>
                     </div>
 
                     <div style="margin-bottom:24px;">

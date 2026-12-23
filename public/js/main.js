@@ -2146,8 +2146,69 @@ function setupRecorder() {
 // ============================================================
 // WHATSAPP DRAWER
 // ============================================================
+let OFFICIAL_WA_PHONE = '593968245633';
+
+function applyOfficialWAPhone(phone) {
+    const clean = String(phone || '').replace(/\D/g, '');
+    if (!clean) return;
+    OFFICIAL_WA_PHONE = clean;
+
+    const waToggle = document.getElementById('wa-panel-toggle');
+    if (waToggle) waToggle.href = `https://wa.me/${OFFICIAL_WA_PHONE}?text=Hola`;
+
+    const subtitle = document.getElementById('wa-page-subtitle');
+    if (subtitle) {
+        subtitle.textContent = `Sincroniza y monitorea la conexión oficial con el celular corporativo (+${OFFICIAL_WA_PHONE})`;
+    }
+
+    if (typeof PAGE_TITLES !== 'undefined' && PAGE_TITLES['admin-wa']) {
+        PAGE_TITLES['admin-wa'][1] = `Sincronización corporativa en vivo (+${OFFICIAL_WA_PHONE})`;
+        const activeWaPage = document.getElementById('page-admin-wa');
+        const topSub = document.getElementById('topbar-subtitle');
+        if (activeWaPage?.classList.contains('active') && topSub) {
+            topSub.textContent = PAGE_TITLES['admin-wa'][1];
+        }
+    }
+
+    const inputEl = document.getElementById('wa-official-phone-input');
+    if (inputEl && document.activeElement !== inputEl) {
+        inputEl.value = `+${OFFICIAL_WA_PHONE}`;
+    }
+}
+
+async function loadOfficialWAPhone() {
+    try {
+        const res = await fetch('/api/settings/whatsapp');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.phone) applyOfficialWAPhone(data.phone);
+    } catch (_) {}
+}
+
+async function saveOfficialWAPhone() {
+    const inputEl = document.getElementById('wa-official-phone-input');
+    const btn = document.getElementById('btn-save-wa-phone');
+    const raw = inputEl?.value?.trim();
+    if (!raw) {
+        toast('Ingresa el nuevo número de WhatsApp corporativo.', 'warning');
+        return;
+    }
+    try {
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando...'; }
+        const data = await api('PUT', '/settings/whatsapp', { phone: raw });
+        applyOfficialWAPhone(data.phone);
+        const phoneEl = document.getElementById('wa-panel-phone');
+        if (phoneEl) phoneEl.textContent = `+${data.phone}`;
+        toast(`✅ Número oficial actualizado a +${data.phone} en toda la plataforma.`, 'success');
+    } catch (err) {
+        toast(`Error al guardar número: ${err.message}`, 'error');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 Guardar'; }
+    }
+}
+
 function toggleWADrawer() {
-    window.open('https://wa.me/593968245633?text=Hola', '_blank');
+    window.open(`https://wa.me/${OFFICIAL_WA_PHONE}?text=Hola`, '_blank');
 }
 
 let waMode = 'text';
@@ -2310,7 +2371,8 @@ function setupWABot() {
     const input   = document.getElementById('wa-input');
     const openBtn = document.getElementById('wa-open-btn');
 
-    openBtn?.addEventListener('click', () => window.open('https://wa.me/593968245633?text=Hola', '_blank'));
+    openBtn?.addEventListener('click', () => window.open(`https://wa.me/${OFFICIAL_WA_PHONE}?text=Hola`, '_blank'));
+    loadOfficialWAPhone();
 
     const handleSend = () => {
         const text = input.value.trim();
@@ -2459,10 +2521,13 @@ async function fetchAdminWAStatus(silent = false) {
             return;
         }
 
+        if (data.configuredPhone) applyOfficialWAPhone(data.configuredPhone);
+
         if (data.connected) {
+            if (data.phone) applyOfficialWAPhone(data.phone);
             if (badge) { badge.textContent = '🟢 CONECTADO'; badge.style.background = '#d1fae5'; badge.style.color = '#065f46'; }
             if (navBadge) { navBadge.textContent = 'Conectado'; navBadge.style.background = '#10B981'; }
-            if (phoneEl) phoneEl.textContent = `+${data.phone || '593968245633'}`;
+            if (phoneEl) phoneEl.textContent = `+${data.phone || OFFICIAL_WA_PHONE}`;
             if (detailEl) { detailEl.textContent = '✅ Sesión activa. Procesando citas y flujos en tiempo real.'; detailEl.style.color = '#10b981'; }
 
             if (qrLoading) qrLoading.style.display = 'none';

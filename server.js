@@ -1078,17 +1078,67 @@ app.get('/wa-qr', (req, res) => {
     `);
 });
 
-app.get('/api/wa/status', (req, res) => {
-    if (!waBot) return res.json({ enabled: false, connected: false });
+app.get('/api/wa/status', async (req, res) => {
+    const configuredPhone = await getCorporateWhatsAppPhone();
+    if (!waBot) return res.json({ enabled: false, connected: false, configuredPhone });
     const status = waBot.getBotStatus();
     const isAdmin = Boolean(verifySessionToken(req.headers['x-session-token']));
     res.json({
         enabled: true,
         connected: status.connected,
         phone: status.phone,
+        configuredPhone,
         storage: status.storage,
         qr: isAdmin ? status.qr : null,
     });
+});
+
+// ============================================================
+// CONFIGURACIÓN GLOBAL (Número corporativo de WhatsApp dinámico)
+// ============================================================
+function normalizeCorporatePhone(raw) {
+    let digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return null;
+    if (digits.length === 10 && digits.startsWith('0')) {
+        digits = '593' + digits.slice(1);
+    } else if (digits.length === 9 && digits.startsWith('9')) {
+        digits = '593' + digits;
+    }
+    if (digits.length < 10 || digits.length > 15) return null;
+    return digits;
+}
+
+async function getCorporateWhatsAppPhone() {
+    try {
+        const res = await pool.query("SELECT value FROM app_settings WHERE key = 'whatsapp_phone'");
+        if (res.rows.length && res.rows[0].value) return res.rows[0].value;
+    } catch (_) {}
+    return process.env.WA_OFFICIAL_PHONE || '593968245633';
+}
+
+app.get('/api/settings/whatsapp', async (req, res) => {
+    const phone = await getCorporateWhatsAppPhone();
+    res.json({ phone });
+});
+
+app.put('/api/settings/whatsapp', requireAuth, async (req, res) => {
+    try {
+        const cleanPhone = normalizeCorporatePhone(req.body?.phone);
+        if (!cleanPhone) {
+            return res.status(400).json({ error: 'Número inválido. Ingresa un número válido (ej: 0968245633 o +593968245633).' });
+        }
+        await pool.query(
+            `INSERT INTO app_settings (key, value, updated_at)
+             VALUES ('whatsapp_phone', $1, CURRENT_TIMESTAMP)
+             ON CONFLICT (key) DO UPDATE
+               SET value = EXCLUDED.value,
+                   updated_at = CURRENT_TIMESTAMP`,
+            [cleanPhone]
+        );
+        res.json({ ok: true, phone: cleanPhone });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 app.post('/api/wa/restart', requireAuth, async (req, res) => {
@@ -1151,6 +1201,18 @@ async function runMigrations() {
                 value      TEXT NOT NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
+        `);
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key        TEXT PRIMARY KEY,
+                value      TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        await pool.query(`
+            INSERT INTO app_settings (key, value)
+            VALUES ('whatsapp_phone', '593968245633')
+            ON CONFLICT (key) DO NOTHING
         `);
 
         // CRÍTICO: Asegurar que receipt_img sea TEXT (no VARCHAR(255)) para almacenar base64

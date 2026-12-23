@@ -161,3 +161,16 @@ CREATE TABLE IF NOT EXISTS wa_auth_state (
     value      TEXT NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ====================================================
+-- TABLA: app_settings (Configuración global del sistema)
+-- ====================================================
+CREATE TABLE IF NOT EXISTS app_settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO app_settings (key, value)
+VALUES ('whatsapp_phone', '593968245633')
+ON CONFLICT (key) DO NOTHING;
